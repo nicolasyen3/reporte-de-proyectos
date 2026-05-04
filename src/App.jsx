@@ -640,6 +640,7 @@ const ProjectDashboard = () => {
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.95 }}
                       className={`project-card ${p.isFinished ? 'row-finished' : ''}`}
+                      data-status={p.globalStatus}
                     >
                       {/* Existing project card content remains the same */}
                     <div className="card-header">
