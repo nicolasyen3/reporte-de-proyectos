@@ -90,6 +90,17 @@ body {
   flex-direction: column;
 }
 
+.db-error-banner {
+  margin: 1rem 1.5rem 0;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-md, 8px);
+  background: #fdecea;
+  color: #b71c1c;
+  border: 1px solid #f5c6cb;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
 /* ── Barra superior ─────────────────────────────────────── */
 .actions-bar {
   position: sticky;

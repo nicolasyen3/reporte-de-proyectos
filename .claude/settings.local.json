@@ -3,7 +3,20 @@
     "allow": [
       "WebFetch(domain:www.anthropic.com)",
       "WebSearch",
-      "WebFetch(domain:claude.com)"
+      "WebFetch(domain:claude.com)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(curl -s http://localhost:5174)",
+      "Bash(kill %1)",
+      "Bash(pkill -f \"vite\")",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(firebase --version)",
+      "mcp__27e3c721-2925-4b64-bf70-7b201d4a950b__list_organizations",
+      "mcp__27e3c721-2925-4b64-bf70-7b201d4a950b__list_projects",
+      "mcp__27e3c721-2925-4b64-bf70-7b201d4a950b__get_cost",
+      "mcp__27e3c721-2925-4b64-bf70-7b201d4a950b__confirm_cost",
+      "mcp__27e3c721-2925-4b64-bf70-7b201d4a950b__create_project"
     ]
   }
 }

@@ -10,8 +10,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend 
 } from 'recharts';
 import './index.css';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { supabase } from './supabase';
 
 const StatusDot = ({ status, onClick }) => {
   const getStatusClass = (s) => {
@@ -374,15 +373,31 @@ const ProjectDashboard = () => {
   };
 
   const [projects, setProjects] = useState([]);
+  const [dbError, setDbError] = useState(null);
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, 'projects'), (snapshot) => {
-      const projectsData = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    const fetchProjects = async () => {
+      const { data, error } = await supabase.from('projects').select('*');
+      if (error) {
+        console.error('Error al leer proyectos:', error);
+        setDbError(`Error de base de datos: ${error.message}`);
+        return;
+      }
+      const projectsData = (data || []).map(({ created_at, ...rest }) => rest);
       // Ordenar por ID para mantener consistencia
       projectsData.sort((a, b) => Number(a.id) - Number(b.id));
       setProjects(projectsData);
-    });
-    return () => unsubscribe();
+      setDbError(null);
+    };
+
+    fetchProjects();
+
+    const channel = supabase
+      .channel('projects-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, fetchProjects)
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, []);
   const [activeInfo, setActiveInfo] = useState(null);
   const [filters, setFilters] = useState({
@@ -443,7 +458,11 @@ const ProjectDashboard = () => {
 
   const confirmDelete = async () => {
     if (projectToDelete !== null) {
-      await deleteDoc(doc(db, 'projects', String(projectToDelete)));
+      const { error } = await supabase.from('projects').delete().eq('id', String(projectToDelete));
+      if (error) {
+        console.error('Error al eliminar proyecto:', error);
+        setDbError(`No se pudo eliminar el proyecto: ${error.message}`);
+      }
       setProjectToDelete(null);
     }
   };
@@ -482,22 +501,31 @@ const ProjectDashboard = () => {
     }
   };
 
+  const updateProject = async (id, changes) => {
+    setProjects(prev => prev.map(p => (p.id === id ? { ...p, ...changes } : p)));
+    const { error } = await supabase.from('projects').update(changes).eq('id', String(id));
+    if (error) {
+      console.error('Error al actualizar proyecto:', error);
+      setDbError(`No se pudo actualizar el proyecto: ${error.message}`);
+    }
+  };
+
   const cycleStatus = async (id, field) => {
     const p = projects.find(proj => proj.id === id);
     if (!p) return;
     const statuses = ['green', 'orange', 'red'];
     const nextIndex = (statuses.indexOf(p[field]) + 1) % statuses.length;
-    await updateDoc(doc(db, 'projects', String(id)), { [field]: statuses[nextIndex] });
+    await updateProject(id, { [field]: statuses[nextIndex] });
   };
 
   const updateField = async (id, field, value) => {
-    await updateDoc(doc(db, 'projects', String(id)), { [field]: value });
+    await updateProject(id, { [field]: value });
   };
 
   const toggleFinished = async (id) => {
     const p = projects.find(proj => proj.id === id);
     if (!p) return;
-    await updateDoc(doc(db, 'projects', String(id)), { isFinished: !p.isFinished });
+    await updateProject(id, { isFinished: !p.isFinished });
   };
 
   const filteredProjects = useMemo(() => {
@@ -518,6 +546,11 @@ const ProjectDashboard = () => {
 
   return (
     <div className="app-container">
+      {dbError && (
+        <div className="db-error-banner" role="alert">
+          {dbError}
+        </div>
+      )}
       <div className="actions-bar">
         <h1 className="main-title">Estado de Proyectos</h1>
         <div className="view-switcher">
@@ -545,24 +578,31 @@ const ProjectDashboard = () => {
           </button>
           <button className="add-btn" onClick={async () => {
             const newId = String(Date.now());
-            await setDoc(doc(db, 'projects', newId), { 
-              name: 'Nuevo Proyecto', 
-              projectManager: '', 
-              globalStatus: 'green', 
-              targetDate: '', 
-              deliveryDeviation: '0', 
-              percentDone: '0', 
-              hourRatio: '0', 
-              confidence: 'green', 
-              budgetHours: '0', 
-              resources: 'green', 
-              unbilledChangesHours: '0', 
-              reworkHours: '0', 
-              satisfaction: 'green', 
-              correctiveActions: '', 
-              keyRisks: '', 
-              isFinished: false 
+            const { error } = await supabase.from('projects').insert({
+              id: newId,
+              name: 'Nuevo Proyecto',
+              projectManager: '',
+              globalStatus: 'green',
+              targetDate: '',
+              deliveryDeviation: '0',
+              percentDone: '0',
+              hourRatio: '0',
+              confidence: 'green',
+              budgetHours: '0',
+              resources: 'green',
+              unbilledChangesHours: '0',
+              reworkHours: '0',
+              satisfaction: 'green',
+              correctiveActions: '',
+              keyRisks: '',
+              isFinished: false
             });
+            if (error) {
+              console.error('Error al crear proyecto:', error);
+              setDbError(`No se pudo crear el proyecto: ${error.message}`);
+            } else {
+              setDbError(null);
+            }
           }}>
             <Plus size={18} /> Nuevo Proyecto
           </button>
